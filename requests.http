@@ -1,0 +1,162 @@
+### Walkthrough of the conference service. Run the requests from top to bottom in IntelliJ (HTTP Client).
+### Start the service first, see README.md. The IDs below are the fixed test data from V2__seed_test_data.sql.
+
+@host = http://localhost:8080
+@msJansen = 7e000000-0000-0000-0000-000000000001
+@mrDeVries = 7e000000-0000-0000-0000-000000000002
+@msBakker = 7e000000-0000-0000-0000-000000000003
+@anna = 9a000000-0000-0000-0000-000000000001
+@bram = 9a000000-0000-0000-0000-000000000002
+@carla = 9a000000-0000-0000-0000-000000000003
+@emma = c1000000-0000-0000-0000-000000000001
+@noah = c1000000-0000-0000-0000-000000000002
+
+### 1. Ms Jansen creates an evening in two weeks, 18:00-19:00, conversations of 15 minutes. She joins automatically.
+< {%
+    request.variables.set("date", new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10));
+%}
+POST {{host}}/api/evenings
+X-User-Id: {{msJansen}}
+X-User-Role: TEACHER
+Content-Type: application/json
+
+{
+  "date": "{{date}}",
+  "start": "18:00",
+  "end": "19:00",
+  "slotMinutes": 15,
+  "capacityPerSlot": 1
+}
+
+> {%
+    client.global.set("evening", response.body.id);
+%}
+
+### 2. Mr De Vries joins the same evening and gets his own slots on the same time grid.
+POST {{host}}/api/evenings/{{evening}}/participants
+X-User-Id: {{mrDeVries}}
+X-User-Role: TEACHER
+
+### 3. Ms Bakker teaches at another school: 403.
+POST {{host}}/api/evenings/{{evening}}/participants
+X-User-Id: {{msBakker}}
+X-User-Role: TEACHER
+
+### 4. Anna sees the evenings of the teachers of her child.
+GET {{host}}/api/evenings
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+### 5. Anna looks at the free slots of Ms Jansen.
+GET {{host}}/api/evenings/{{evening}}/slots?teacherId={{msJansen}}
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+> {%
+    client.global.set("firstSlot", response.body[0].id);
+    client.global.set("secondSlot", response.body[1].id);
+%}
+
+### 6. Anna books the first slot for Emma.
+POST {{host}}/api/bookings
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+Content-Type: application/json
+
+{ "slotId": "{{firstSlot}}", "childId": "{{emma}}" }
+
+> {%
+    client.global.set("booking", response.body.id);
+%}
+
+### 7. Carla tries to book the same slot for Noah: 409, the slot is full.
+POST {{host}}/api/bookings
+X-User-Id: {{carla}}
+X-User-Role: PARENT
+Content-Type: application/json
+
+{ "slotId": "{{firstSlot}}", "childId": "{{noah}}" }
+
+### 8. Carla tries to book for Emma, who is not her child: 403.
+POST {{host}}/api/bookings
+X-User-Id: {{carla}}
+X-User-Role: PARENT
+Content-Type: application/json
+
+{ "slotId": "{{secondSlot}}", "childId": "{{emma}}" }
+
+### 9. Bram, the other parent of Emma, sees the booking Anna made.
+GET {{host}}/api/bookings
+X-User-Id: {{bram}}
+X-User-Role: PARENT
+
+### 10. Bram moves the booking to the second slot.
+PUT {{host}}/api/bookings/{{booking}}
+X-User-Id: {{bram}}
+X-User-Role: PARENT
+Content-Type: application/json
+
+{ "slotId": "{{secondSlot}}" }
+
+### 11. Emma is now busy at 18:15. Booking Mr De Vries at the same time: 409.
+GET {{host}}/api/evenings/{{evening}}/slots?teacherId={{mrDeVries}}
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+> {%
+    client.global.set("devriesSameTime", response.body.find(s => s.start.startsWith("18:15")).id);
+%}
+
+###
+POST {{host}}/api/bookings
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+Content-Type: application/json
+
+{ "slotId": "{{devriesSameTime}}", "childId": "{{emma}}" }
+
+### 12. Ms Jansen's overview: which child comes when, with which parent, and who has no booking yet.
+GET {{host}}/api/evenings/{{evening}}/overview
+X-User-Id: {{msJansen}}
+X-User-Role: TEACHER
+
+### 13. Ms Jansen closes the 18:30 slot (capacity 0) for a break. Nobody can book it anymore.
+GET {{host}}/api/evenings/{{evening}}/slots?teacherId={{msJansen}}
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+> {%
+    client.global.set("breakSlot", response.body.find(s => s.start.startsWith("18:30")).id);
+    client.global.set("lastSlot", response.body.find(s => s.start.startsWith("18:45")).id);
+%}
+
+###
+PATCH {{host}}/api/evenings/{{evening}}/slots/{{breakSlot}}
+X-User-Id: {{msJansen}}
+X-User-Role: TEACHER
+Content-Type: application/json
+
+{ "capacity": 0 }
+
+### 14. Ms Jansen removes the empty 18:45 slot.
+DELETE {{host}}/api/evenings/{{evening}}/slots/{{lastSlot}}
+X-User-Id: {{msJansen}}
+X-User-Role: TEACHER
+
+### 15. Removing the slot with Emma's booking: 409. Parents have to move or cancel first.
+DELETE {{host}}/api/evenings/{{evening}}/slots/{{secondSlot}}
+X-User-Id: {{msJansen}}
+X-User-Role: TEACHER
+
+### 16. Anna cancels the booking. A second cancel is 404.
+DELETE {{host}}/api/bookings/{{booking}}
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+###
+DELETE {{host}}/api/bookings/{{booking}}
+X-User-Id: {{anna}}
+X-User-Role: PARENT
+
+### No identity headers: 401.
+GET {{host}}/api/evenings

@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: conferences
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/conferences}
+    username: ${DB_USER:conferences}
+    password: ${DB_PASSWORD:conferences}
+
+conferences:
+  # Parents can book, move and cancel until this long before an evening starts.
+  booking-cutoff: 24h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

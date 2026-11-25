@@ -1,63 +1,111 @@
-# Assignment parent-teacher conferences
+# Parent-teacher conferences
 
-## In short
+A backend where a teacher sets up a conference evening for a school and parents book, move or cancel a time slot for
+their child. The assignment is in [ASSIGNMENT.md](ASSIGNMENT.md), the choices I made are in
+[DECISIONS.md](DECISIONS.md).
 
-We're asking you to build a small service that schools use to plan parent-teacher conferences. Spend no more than four hours on it. Afterwards we'll go over what you built and why you built it that way, together in a Zoom video call.
+Kotlin and Spring Boot on PostgreSQL. You need JDK 17 (only to run tests or the app outside a container) and Podman or
+Docker.
 
-We're mostly curious about how you tackle the assignment. We want to see which choices you make, how you explain them and how you defend them. You build it in Kotlin or TypeScript, and you're allowed to use AI.
+## Start it
 
-## The situation
+```
+podman compose up --build      # or: docker compose up --build
+```
 
-A few times a year, schools hold an evening of short conversations between teachers and parents. Many schools still plan these with paper lists, a shared spreadsheet or even a letter with a fixed time. That leads to double bookings, parents who don't know when to show up and teachers who are still puzzling out on the evening itself who's coming by.
+- API: http://localhost:8080/api/evenings
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- Health: http://localhost:8080/actuator/health
 
-You build the backend that lets a teacher set up such an evening themselves and lets parents pick a time themselves.
+The database credentials are in `compose.yaml`. To run the app from IntelliJ instead, start only the database with
+`podman compose up db` and run `ConferencesApplication`. The defaults in `application.yaml` point to
+`localhost:5432`.
 
-## What it should be able to do
+## Who am I
 
-1. A teacher creates a conference evening with a date, a start and end time and the length of a conversation. The time slots are created from that.
-2. A time slot has a maximum number of conversations. By default that's one.
-3. A parent sees the free time slots of an evening and books one for a child.
-4. A parent can move a booking to another time slot, or cancel it.
-5. A child can have more than one parent. Every parent of the child sees the appointment.
-6. A teacher sees an overview of the evening: which child comes when, and with which parent.
-7. A teacher can remove a time slot, for example for a break.
+There is no login. Every request says who it comes from with two headers:
 
-Not everything is described in detail. Where you have to make a choice yourself, make it and write it down. You're also free to add functionality you think is interesting yourself, as long as you write down the decisions you make. If you can't figure it out on your own, just send me an email!
+```
+X-User-Id: <id from the table below>
+X-User-Role: TEACHER or PARENT
+```
 
-## Ground rules
+Swagger UI shows both headers on every operation. A missing or unreadable header gives 401, the wrong role or somebody
+else's data gives 403.
 
-- **Time.** Spend no more than four hours on it. If you don't get everything done, that's fine. Write down what you left out and why.
-- **Language and tools.** Build it in Kotlin or TypeScript (Node.js). Those are the languages we work in. You're free to choose which frameworks you use.
-- **AI.** You may use AI tools. In the interview we will ask you to explain all code and decisions, including the code you didn't write yourself. We're also very curious what you do and don't use AI for.
-- **Storage.** Choose for yourself how you store the data. A database, a file or in memory are all fine, as long as you can explain the choice.
-- **Login.** A real login isn't needed. Assume that every request already tells you who the user is, and whether they're a teacher or a parent.
-- **Test data.** You don't need to be able to create or manage teachers, parents and children. A few fixed examples in the code or in the database is enough.
-- **UI.** An API is enough. A UI is allowed, but not required. If you do build one, we'd also like to look at how you thought about the user experience.
-- **Tests.** Tests are welcome, but not required. If you leave them out, tell us in the interview how you would test it.
-- **Questions.** You can always ask us questions about the assignment.
+## Test data
 
-## What you hand in
+Flyway fills these in at startup (`V2__seed_test_data.sql`).
 
-No later than two working days before the interview, send us a link to a repository with:
+| Who | ID | Notes |
+|---|---|---|
+| Ms Jansen (teacher) | `7e000000-0000-0000-0000-000000000001` | Sunrise Primary, teaches Emma and Noah |
+| Mr De Vries (teacher) | `7e000000-0000-0000-0000-000000000002` | Sunrise Primary, teaches Emma and Noah |
+| Ms Bakker (teacher) | `7e000000-0000-0000-0000-000000000003` | Hillside Primary, teaches Lisa |
+| Anna Visser (parent) | `9a000000-0000-0000-0000-000000000001` | parent of Emma |
+| Bram Visser (parent) | `9a000000-0000-0000-0000-000000000002` | parent of Emma |
+| Carla Smit (parent) | `9a000000-0000-0000-0000-000000000003` | parent of Noah |
+| Dennis Mulder (parent) | `9a000000-0000-0000-0000-000000000004` | parent of Lisa |
+| Emma Visser (child) | `c1000000-0000-0000-0000-000000000001` | two parents |
+| Noah Smit (child) | `c1000000-0000-0000-0000-000000000002` | |
+| Lisa Mulder (child) | `c1000000-0000-0000-0000-000000000003` | |
 
-- **The code**, set up in way that makes it easy for us to test
-- A **README** that explains in a few steps how we start it and try it out.
-- A **DECISIONS.md** file of no more than two pages
-  - the choices you made, and why.
-  - what you deliberately left out.
-  - what you think goes wrong first if this goes live tomorrow at a hundred schools.
-  - If you used AI, we'd also like to see here how and what you used it for. Do you have an orchestrator spin up a whole army of agents? Or do you use it as a pair programming partner?
+## Try it
 
-## The interview
+The quickest way is [requests.http](requests.http): open it in IntelliJ and run the requests from top to bottom. It
+walks through a whole evening, including the cases that fail on purpose (a full slot, someone else's child, booking
+two teachers at the same time).
 
-The interview takes an hour and a half and happens over Zoom. Because we work remotely as a team, this immediately gives us a good impression of how you'd fit into our team. Make sure you can share your screen and that the code is already running locally, so you don't have to start everything up during the interview.
+By hand in Swagger UI, the flow is:
 
-1. In about twenty minutes, you show us what you built.
-2. We go through your choices together and also look at a few pieces of code we find interesting.
-3. We give you a new feature request and want to hear from you how you'd approach it. No worries, you don't have to do any live coding.
+1. Ms Jansen creates an evening: `POST /api/evenings`. Her slots are created on the evening's time grid.
+2. Mr De Vries joins it: `POST /api/evenings/{id}/participants`.
+3. Anna looks at the free slots of Ms Jansen: `GET /api/evenings/{id}/slots?teacherId=...`.
+4. Anna books one for Emma: `POST /api/bookings`.
+5. Bram sees the booking in `GET /api/bookings` and can move it with `PUT /api/bookings/{id}` or cancel it with
+   `DELETE`.
+6. Ms Jansen sees who comes when: `GET /api/evenings/{id}/overview`.
 
-Of course there's also plenty of room in the interview to ask us questions. We're hoping for a relaxed, friendly conversation, where you're just as curious about us as we are about you.
+| Method and path | Who | What |
+|---|---|---|
+| `POST /api/evenings` | teacher | create an evening for the school; the creator joins |
+| `POST /api/evenings/{id}/participants` | teacher | join an evening of the school; `?capacityPerSlot=` sets the places per slot (default 1) |
+| `GET /api/evenings` | both | teacher: evenings of the school; parent: evenings of the teachers of their children |
+| `GET /api/evenings/{id}/slots?teacherId=` | parent | free slots of a teacher |
+| `PATCH /api/evenings/{id}/slots/{slotId}` | teacher | change the capacity of a slot; 0 closes it |
+| `DELETE /api/evenings/{id}/slots/{slotId}` | teacher | remove a slot nobody booked |
+| `GET /api/evenings/{id}/overview` | teacher | the appointments per slot and the children without one |
+| `POST /api/bookings` | parent | book a slot for a child |
+| `GET /api/bookings` | parent | the bookings of all your children, whichever parent made them |
+| `PUT /api/bookings/{id}` | parent | move a booking to another slot of the same teacher |
+| `DELETE /api/bookings/{id}` | parent | cancel a booking |
 
-## Finally
+Parents can book, move and cancel until 24 hours before the evening starts (`conferences.booking-cutoff` in
+`application.yaml`). To see a closed booking window, create an evening for today or tomorrow.
 
-We're well aware that doing this assignment costs you time. That's why we only ask candidates who are serious contenders for the role to do it. We always go through the assignment you made together with you to give you feedback, even if we don't move forward with you.
+## Tests
+
+```
+.\gradlew.bat test               # no database or container needed
+.\gradlew.bat integrationTest    # real PostgreSQL in a container, needs Podman or Docker
+```
+
+(On macOS or Linux use `./gradlew`.) `integrationTest` runs 9 tests that race parents against each other for the
+same place and check the counters afterwards. It is a separate task so that `test` and `build` need no container.
+Testcontainers talks to the Docker API:
+
+- Docker Desktop works as is.
+- With Podman, turn on its Docker API compatibility. If the cleanup container (Ryuk) fails to start under rootless
+  Podman, set `TESTCONTAINERS_RYUK_DISABLED=true`.
+
+`ArchitectureTest` is part of `test`. It fails the build when a layer depends on one further out, or when the domain or
+application layer uses Spring.
+
+## Code style
+
+JetBrains Kotlin conventions, checked with Spotless and ktlint:
+
+```
+.\gradlew.bat spotlessApply    # format
+.\gradlew.bat spotlessCheck    # verify; also part of build
+```
