@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
 import java.time.Duration
+import java.time.ZoneId
 
 /**
  * Registers the use-case handlers as Spring beans.
@@ -32,7 +33,11 @@ import java.time.Duration
  */
 @Configuration
 class BeanConfig {
-    @Bean fun clock(): Clock = Clock.systemDefaultZone()
+    /**
+     * Evening times are local school times, so "now" has to be in the school's zone as well. The server's own zone
+     * is not reliable for that: a container usually runs in UTC.
+     */
+    @Bean fun clock(@Value("\${conferences.zone}") zone: String): Clock = Clock.system(ZoneId.of(zone))
 
     @Bean fun bookingWindow(clock: Clock, @Value("\${conferences.booking-cutoff}") cutoff: Duration) =
         BookingWindow(clock, cutoff)

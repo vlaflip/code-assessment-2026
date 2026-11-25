@@ -12,9 +12,6 @@ import java.util.UUID
 const val USER_ID_HEADER = "X-User-Id"
 const val USER_ROLE_HEADER = "X-User-Role"
 
-/** The request has no usable identity. Becomes a 401. */
-class UnauthorizedException(message: String) : RuntimeException(message)
-
 /**
  * Builds the [Actor] of a request from the `X-User-Id` and `X-User-Role` headers. There is no login: the headers
  * stand in for what an authentication layer would tell us.

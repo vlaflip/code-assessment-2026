@@ -34,15 +34,17 @@ real transactions and constraints; an in-memory store would have hidden the one 
 - A slot with bookings can't be removed (409). For a break, the teacher sets the capacity to 0, which closes the
   slot without touching its bookings. The capacity can't drop below the number of bookings.
 - The overview also lists the teacher's children who have not booked yet, so the teacher knows whom to chase.
-- Times are local to the school, with no time zones. Identity comes from the headers `X-User-Id` and `X-User-Role`.
+- Times are local. The service compares them in one configured zone (`Europe/Amsterdam`), so all schools share it.
+  Identity comes from the headers `X-User-Id` and `X-User-Role`.
 
 ## Concurrency
 
 A place is taken with one conditional statement: `update time_slot set booked = booked + 1 where id = ? and
 booked < capacity`. If no row changes, the slot is full. The booking is inserted in the same transaction, and
 unique constraints on (evening, teacher, child) and (evening, child, start time) reject a double booking. A retried
-request therefore gets a 409 and never creates a second booking. Check constraints on the table are a last
-safeguard.
+request therefore gets a 409 and never creates a second booking. A move or cancel only changes the booking while it
+is still in the slot the request read, so two changes to the same booking at once can't give a place back twice.
+Check constraints on the table are a last safeguard.
 
 An `@Version` column (optimistic locking) might have been the better solution. It would keep the concurrency
 protection inside the domain entity instead of leaving it to the database. I did not choose it because it adds
@@ -50,7 +52,8 @@ complexity and does not scale under heavy load: a popular slot would produce man
 
 The in-memory repository in the unit tests does not protect against concurrency problems, so for that I rely on the
 database. The integration tests run against a real PostgreSQL (Testcontainers) and race 20 parents for the last place
-in a slot, two parents of one child, and one child with two teachers at the same time. They run in a separate Gradle
+in a slot, two parents of one child, one child with two teachers, and moves and cancels of one booking at the same
+time. They run in a separate Gradle
 task so that `gradlew test` needs no container.
 
 ## Left out

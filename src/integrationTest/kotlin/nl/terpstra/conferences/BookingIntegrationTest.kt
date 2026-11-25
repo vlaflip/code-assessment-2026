@@ -3,6 +3,7 @@ package nl.terpstra.conferences
 import nl.terpstra.conferences.application.conference.Actor
 import nl.terpstra.conferences.application.conference.ConferenceReadModel
 import nl.terpstra.conferences.application.conference.ConflictException
+import nl.terpstra.conferences.application.conference.NotFoundException
 import nl.terpstra.conferences.application.conference.Role
 import nl.terpstra.conferences.application.conference.command.BookConversationCommand
 import nl.terpstra.conferences.application.conference.command.BookConversationHandler
@@ -167,6 +168,22 @@ class BookingIntegrationTest {
         }
     }
 
+    /** The invariant everything else relies on: every slot counts exactly the bookings it holds. */
+    private fun assertCountersMatchBookings(evening: EveningId) {
+        val wrong = jdbc
+            .sql(
+                """
+                select s.start_time, s.booked, (select count(*) from booking b where b.slot_id = s.id) as actual
+                from time_slot s where s.evening_id = :e
+                """.trimIndent(),
+            )
+            .param("e", evening.value)
+            .query { rs, _ -> Triple(rs.getString(1), rs.getInt(2), rs.getInt(3)) }
+            .list()
+            .filter { it.second != it.third }
+        assertTrue(wrong.isEmpty(), "Slots whose counter does not match their bookings (start, booked, actual): $wrong")
+    }
+
     private fun assertOneSucceeded(outcomes: List<Throwable?>) {
         assertEquals(1, outcomes.count { it == null }, "Exactly one request should succeed: $outcomes")
         assertTrue(
@@ -242,6 +259,82 @@ class BookingIntegrationTest {
 
         assertOneSucceeded(outcomes)
         assertEquals(1, sumOfBooked(evening))
+    }
+
+    @Test
+    fun `racing moves of one booking keep the counters right`() {
+        repeat(5) {
+            val teacher = newTeacher()
+            val evening = newEvening(teacher, capacity = 10)
+            val mother = newParent()
+            val father = newParent()
+            val child = newChild(listOf(mother, father), listOf(teacher))
+            val booking = book.handle(BookConversationCommand(mother, slotAt(evening, teacher, "18:00"), child))
+            val targets = listOf("18:15", "18:30", "18:45").map { slotAt(evening, teacher, it) }
+
+            val outcomes = raceAll(
+                (0 until 9).map { i ->
+                    val parent = if (i % 2 == 0) mother else father
+                    val task: () -> Unit = { move.handle(MoveBookingCommand(parent, booking, targets[i % 3])) }
+                    task
+                },
+            )
+
+            assertTrue(outcomes.any { it == null }, "At least one move should succeed: $outcomes")
+            assertTrue(
+                outcomes.filterNotNull().all {
+                    it is ConflictException
+                },
+                "Others should be conflicts: $outcomes",
+            )
+            assertEquals(1, bookingCount(evening))
+            assertEquals(1, sumOfBooked(evening))
+            assertCountersMatchBookings(evening)
+        }
+    }
+
+    @Test
+    fun `a move and a cancel of the same booking at once keep the counters right`() {
+        repeat(5) {
+            val teacher = newTeacher()
+            val evening = newEvening(teacher)
+            val mother = newParent()
+            val father = newParent()
+            val child = newChild(listOf(mother, father), listOf(teacher))
+            val booking = book.handle(BookConversationCommand(mother, slotAt(evening, teacher, "18:00"), child))
+            val target = slotAt(evening, teacher, "18:30")
+
+            val outcomes = raceAll(
+                listOf(
+                    { move.handle(MoveBookingCommand(mother, booking, target)) },
+                    { cancel.handle(CancelBookingCommand(father, booking)) },
+                ),
+            )
+
+            assertTrue(outcomes.any { it == null }, "One of the two should succeed: $outcomes")
+            assertTrue(outcomes.filterNotNull().all { it is ConflictException }, "The other is a conflict: $outcomes")
+            assertCountersMatchBookings(evening)
+        }
+    }
+
+    @Test
+    fun `two cancels of the same booking at once give the place back once`() {
+        val teacher = newTeacher()
+        val evening = newEvening(teacher)
+        val mother = newParent()
+        val father = newParent()
+        val child = newChild(listOf(mother, father), listOf(teacher))
+        val slot = slotAt(evening, teacher, "18:00")
+        val booking = book.handle(BookConversationCommand(mother, slot, child))
+
+        val outcomes = raceAll(
+            listOf(mother, father).map { parent -> { cancel.handle(CancelBookingCommand(parent, booking)) } },
+        )
+
+        assertEquals(1, outcomes.count { it == null }, "Exactly one cancel should succeed: $outcomes")
+        assertTrue(outcomes.filterNotNull().single() is NotFoundException)
+        assertEquals(0, bookedOf(slot))
+        assertCountersMatchBookings(evening)
     }
 
     @Test

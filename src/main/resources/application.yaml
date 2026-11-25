@@ -9,6 +9,8 @@ spring:
 conferences:
   # Parents can book, move and cancel until this long before an evening starts.
   booking-cutoff: 24h
+  # Evening times are local; this is the zone the service compares them in. All schools share it.
+  zone: Europe/Amsterdam
 
 management:
   endpoints:

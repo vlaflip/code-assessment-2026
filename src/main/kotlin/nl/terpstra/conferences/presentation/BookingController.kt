@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
 import java.util.UUID
 
 data class BookRequest(val slotId: UUID, val childId: UUID)
@@ -52,7 +51,8 @@ class BookingController(
         val id = bookConversation.handle(
             BookConversationCommand(actor.parent(), SlotId(request.slotId), ChildId(request.childId)),
         )
-        return ResponseEntity.created(URI.create("/api/bookings")).body(CreatedResponse(id.value))
+        // No Location header: a booking has no URL of its own, it is listed under GET /api/bookings.
+        return ResponseEntity.status(HttpStatus.CREATED).body(CreatedResponse(id.value))
     }
 
     @GetMapping

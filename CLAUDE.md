@@ -51,6 +51,11 @@ or `application` use Spring, jakarta or javax. No framework annotations in those
   Never read the count, check it in Kotlin and write it back.
 - A booking and its counter change in one transaction through `TransactionRunner`, so a failed insert gives the
   place back.
+- `BookingRepository.move` and `delete` match on the booking ID and the slot the handler read
+  (`... where id = :id and slot_id = :from`). Without that, two concurrent changes of one booking release the old
+  slot twice. A `false` result must throw, so the transaction rolls back.
+- "Now" comes from the `Clock` bean in the zone `conferences.zone`, never from the server's zone: evening times are
+  local, and a container runs in UTC.
 - Double bookings are stopped by the unique constraints `uq_booking_teacher_child` and `uq_booking_child_start`.
   `JdbcBookingRepository` maps a violation to a `ConflictException` by constraint name, so keep the names in step
   with the migration.

@@ -113,12 +113,18 @@ class InMemoryConferenceStore :
 
     override fun findById(id: BookingId): Booking? = bookings[id]
 
-    override fun update(booking: Booking) {
+    override fun move(booking: Booking, from: SlotId): Boolean {
+        if (bookings[booking.id]?.slotId != from) return false
         checkUnique(booking)
         bookings[booking.id] = booking
+        return true
     }
 
-    override fun delete(id: BookingId): Boolean = bookings.remove(id) != null
+    override fun delete(id: BookingId, slot: SlotId): Boolean {
+        if (bookings[id]?.slotId != slot) return false
+        bookings.remove(id)
+        return true
+    }
 
     private fun checkUnique(booking: Booking) {
         val others = bookings.values.filter { it.id != booking.id && it.eveningId == booking.eveningId }

@@ -65,24 +65,26 @@ class JdbcBookingRepository(private val jdbc: JdbcClient) : BookingRepository {
         .optional()
         .orElse(null)
 
-    override fun update(booking: Booking) {
-        translateConflicts {
-            jdbc.sql("update booking set slot_id = :slot, slot_start = :slotStart where id = :id")
-                .param("id", booking.id.value)
-                .param("slot", booking.slotId.value)
-                .param("slotStart", booking.slotStart)
-                .update()
-        }
+    // `and slot_id = :from` makes a second, concurrent change of the same booking wait for the row lock, re-check
+    // the slot and change nothing. The caller then rolls back instead of releasing the old slot a second time.
+    override fun move(booking: Booking, from: SlotId): Boolean = translateConflicts {
+        jdbc.sql("update booking set slot_id = :slot, slot_start = :slotStart where id = :id and slot_id = :from")
+            .param("id", booking.id.value)
+            .param("slot", booking.slotId.value)
+            .param("slotStart", booking.slotStart)
+            .param("from", from.value)
+            .update() == 1
     }
 
-    override fun delete(id: BookingId): Boolean = jdbc
-        .sql("delete from booking where id = :id")
+    override fun delete(id: BookingId, slot: SlotId): Boolean = jdbc
+        .sql("delete from booking where id = :id and slot_id = :slot")
         .param("id", id.value)
+        .param("slot", slot.value)
         .update() == 1
 
-    private fun translateConflicts(block: () -> Unit) {
+    private fun <T> translateConflicts(block: () -> T): T {
         try {
-            block()
+            return block()
         } catch (e: DuplicateKeyException) {
             val message = e.message.orEmpty()
             throw when {

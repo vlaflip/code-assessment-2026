@@ -90,8 +90,8 @@ Parents can book, move and cancel until 24 hours before the evening starts (`con
 .\gradlew.bat integrationTest    # real PostgreSQL in a container, needs Podman or Docker
 ```
 
-(On macOS or Linux use `./gradlew`.) `integrationTest` runs 9 tests that race parents against each other for the
-same place and check the counters afterwards. It is a separate task so that `test` and `build` need no container.
+(On macOS or Linux use `./gradlew`.) `integrationTest` runs 12 tests that race parents against each other for the
+same place, or for moving and cancelling the same booking, and check the counters afterwards. It is a separate task so that `test` and `build` need no container.
 Testcontainers talks to the Docker API:
 
 - Docker Desktop works as is.

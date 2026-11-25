@@ -42,7 +42,11 @@ class MoveBookingHandler(
 
         transaction.run {
             if (!slots.tryReserve(newSlot.id)) throw ConflictException("The slot is full or closed")
-            bookings.update(moved)
+            // Fails when another request moved or cancelled this booking after we read it. Throwing rolls back the
+            // reservation above, and the old slot is not released twice.
+            if (!bookings.move(moved, booking.slotId)) {
+                throw ConflictException("The booking was changed at the same time, please try again")
+            }
             slots.release(booking.slotId)
         }
     }

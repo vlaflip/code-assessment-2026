@@ -20,7 +20,7 @@ data class CancelBookingCommand(val parent: ParentId, val bookingId: BookingId)
  *
  * @throws NotFoundException if the booking doesn't exist
  * @throws ForbiddenException if the parent is not a parent of the child
- * @throws ConflictException if booking is closed
+ * @throws ConflictException if booking is closed, or the booking was moved while this request ran
  */
 class CancelBookingHandler(
     private val evenings: EveningRepository,
@@ -36,7 +36,11 @@ class CancelBookingHandler(
         window.requireOpen(evenings.findById(booking.eveningId) ?: throw NotFoundException("Evening not found"))
 
         transaction.run {
-            if (!bookings.delete(booking.id)) throw NotFoundException("Booking not found")
+            // Only deletes while the booking is still in the slot we read, so we release the right slot.
+            if (!bookings.delete(booking.id, booking.slotId)) {
+                if (bookings.findById(booking.id) == null) throw NotFoundException("Booking not found")
+                throw ConflictException("The booking was changed at the same time, please try again")
+            }
             slots.release(booking.slotId)
         }
     }

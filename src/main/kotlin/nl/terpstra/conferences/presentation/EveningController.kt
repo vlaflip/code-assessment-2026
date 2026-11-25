@@ -53,8 +53,6 @@ data class CreateEveningRequest(
 
 data class ChangeCapacityRequest(@field:Min(0) val capacity: Int)
 
-data class CreatedResponse(val id: UUID)
-
 @RestController
 @RequestMapping("/api/evenings")
 @Tag(name = "Evenings")
