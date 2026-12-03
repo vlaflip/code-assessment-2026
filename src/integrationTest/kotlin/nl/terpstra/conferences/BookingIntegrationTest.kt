@@ -63,7 +63,7 @@ class BookingIntegrationTest {
             DockerImageName.parse("docker.io/library/postgres:17").asCompatibleSubstituteFor("postgres"),
         )
 
-        private val SCHOOL = UUID.fromString("5c000000-0000-0000-0000-000000000001")
+        private val SCHOOL = UUID.fromString("5c000000-0000-4000-8000-000000000001")
     }
 
     @Autowired lateinit var jdbc: JdbcClient

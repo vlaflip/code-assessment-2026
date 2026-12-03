@@ -39,16 +39,16 @@ Flyway fills these in at startup (`V2__seed_test_data.sql`).
 
 | Who | ID | Notes |
 |---|---|---|
-| Ms Jansen (teacher) | `7e000000-0000-0000-0000-000000000001` | Sunrise Primary, teaches Emma and Noah |
-| Mr De Vries (teacher) | `7e000000-0000-0000-0000-000000000002` | Sunrise Primary, teaches Emma and Noah |
-| Ms Bakker (teacher) | `7e000000-0000-0000-0000-000000000003` | Hillside Primary, teaches Lisa |
-| Anna Visser (parent) | `9a000000-0000-0000-0000-000000000001` | parent of Emma |
-| Bram Visser (parent) | `9a000000-0000-0000-0000-000000000002` | parent of Emma |
-| Carla Smit (parent) | `9a000000-0000-0000-0000-000000000003` | parent of Noah |
-| Dennis Mulder (parent) | `9a000000-0000-0000-0000-000000000004` | parent of Lisa |
-| Emma Visser (child) | `c1000000-0000-0000-0000-000000000001` | two parents |
-| Noah Smit (child) | `c1000000-0000-0000-0000-000000000002` | |
-| Lisa Mulder (child) | `c1000000-0000-0000-0000-000000000003` | |
+| Ms Jansen (teacher) | `7e000000-0000-4000-8000-000000000001` | Sunrise Primary, teaches Emma and Noah |
+| Mr De Vries (teacher) | `7e000000-0000-4000-8000-000000000002` | Sunrise Primary, teaches Emma and Noah |
+| Ms Bakker (teacher) | `7e000000-0000-4000-8000-000000000003` | Hillside Primary, teaches Lisa |
+| Anna Visser (parent) | `9a000000-0000-4000-8000-000000000001` | parent of Emma |
+| Bram Visser (parent) | `9a000000-0000-4000-8000-000000000002` | parent of Emma |
+| Carla Smit (parent) | `9a000000-0000-4000-8000-000000000003` | parent of Noah |
+| Dennis Mulder (parent) | `9a000000-0000-4000-8000-000000000004` | parent of Lisa |
+| Emma Visser (child) | `c1000000-0000-4000-8000-000000000001` | two parents |
+| Noah Smit (child) | `c1000000-0000-4000-8000-000000000002` | |
+| Lisa Mulder (child) | `c1000000-0000-4000-8000-000000000003` | |
 
 ## Try it
 
